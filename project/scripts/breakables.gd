@@ -172,6 +172,7 @@ func attach(av) -> void:
 			e["cells"] = _cells(tw, size, e["rect"])
 			e["gone"] = true; e["hp"] = 0; e["shake"] = 0
 			_stand(a, e)
+			e["i"] = list.size()      # (its sprite's place in each view's list)
 			list.append(e)
 			if e["place"] != "":
 				if not places.has(e["place"]):
@@ -293,16 +294,29 @@ func check(L) -> void:
 	var f = Engine.get_physics_frames()
 	if a.get("rocks_f", -1) != f:      # (once a frame for the map, however many players and views are on it)
 		a["rocks_f"] = f
-		_game_walk(a)
-		for e in list:
+		if f % 8 == 0:
+			_game_walk(a)      # (a player walking into a rock's place: noticed within 8 ticks)
+		# only the shaking ones change: a map holds thousands (EARTH) - each tick touches just those
+		var shaking: Array = a.get("rocks_shaking", [])
+		for i in range(shaking.size() - 1, -1, -1):
+			var e = shaking[i]
 			if not e["gone"] and e["shake"] > 0:
 				e["shake"] -= 1
-		_show(a, list)
+			if e["gone"] or e["shake"] <= 0:
+				shaking.remove_at(i)
+			_show_one(a, e)
+	# a blow can only land while the hero attacks or a ki blast flies - nothing to test otherwise
+	var fi = L.fighter
+	if fi.shots.is_empty() and not fi.state in ["attack", "rush", "skill"]:
+		return
+	var me = Vector2(fi.x, fi.y)
 	for e in list:
 		if e["gone"] or e["shake"] > 0:      # (a shaking one takes no more hits from the same blow)
 			continue
 		var r: Rect2 = e["rect"]
-		if not world.events_rt._attack_in(L.fighter, [r.position.x, r.position.y, r.end.x, r.end.y]):
+		if fi.shots.is_empty() and r.grow(64.0).has_point(me) == false:
+			continue      # (no ki blast out: only a blow, which reaches 24 px)
+		if not world.events_rt._attack_in(fi, [r.position.x, r.position.y, r.end.x, r.end.y]):
 			continue
 		var c = r.get_center()
 		for sh in L.fighter.shots:      # the plain ki blast (B): the game's purple spark where it strikes, as on a foe
@@ -314,6 +328,11 @@ func check(L) -> void:
 		e["hp"] -= 1
 		if e["hp"] > 0:
 			e["shake"] = SHAKE
+			if not a.has("rocks_shaking"):
+				a["rocks_shaking"] = []
+			if not a["rocks_shaking"].has(e):
+				a["rocks_shaking"].append(e)
+			_show_one(a, e)
 			Sfx.play("hit")
 			return
 		e["gone"] = true
@@ -323,6 +342,19 @@ func check(L) -> void:
 		Sfx.play("hit")
 		_broke(L, e)
 		return
+
+## one rock as it is now, in every view of the map
+func _show_one(a: Dictionary, e: Dictionary) -> void:
+	var i = int(e.get("i", -1))
+	for v in world.views.values():
+		if not is_same(v.area, a):
+			continue
+		var sprites: Array = v.root.get_meta("rock_sprites", [])
+		if i < 0 or i >= sprites.size():
+			continue
+		var s: Sprite2D = sprites[i]
+		s.visible = not e["gone"]
+		s.offset.x = (2.0 if (e["shake"] / 2) % 2 == 0 else -2.0) if e["shake"] > 0 else 0.0
 
 ## every view of the map draws them as they are: standing or not, shaking
 func _show(a: Dictionary, list: Array) -> void:

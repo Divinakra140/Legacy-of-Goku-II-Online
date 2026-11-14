@@ -154,14 +154,19 @@ static func center(e: Dictionary) -> Vector2:
 	return Vector2(floorf(e["x"]) + floorf(s.x / 2.0), floorf(e["y"]) + floorf(s.y / 2.0))
 
 ## the body box for the foe's direction, in the world (x0, y0, x1, y1)
+static var _bodies = {}      # set * 4 + dir -> its box [x0, y0, x1, y1] (read from the set's header once: it never changes)
 static func body(set_id: int, dir: int, x: float, y: float) -> Rect2:
-	var hd: Array = Assets.sprite_set(set_id).get("header", [])
-	var b = [-2, -23, 18, 10]
-	var k = 3 + 4 * clampi(dir, 0, 3)
-	if hd.size() >= k + 4:
-		for i in 4:
-			var v = ("0x" + str(hd[k + i])).hex_to_int()
-			b[i] = v - 0x100000000 if v >= 0x80000000 else v
+	var key = set_id * 4 + clampi(dir, 0, 3)
+	var b = _bodies.get(key)
+	if b == null:
+		var hd: Array = Assets.sprite_set(set_id).get("header", [])
+		b = [-2, -23, 18, 10]
+		var k = 3 + 4 * clampi(dir, 0, 3)
+		if hd.size() >= k + 4:
+			for i in 4:
+				var v = ("0x" + str(hd[k + i])).hex_to_int()
+				b[i] = v - 0x100000000 if v >= 0x80000000 else v
+			_bodies[key] = b      # (a set not read yet keeps the default box and is looked at again next time)
 	var fx = floorf(x); var fy = floorf(y)
 	return Rect2(fx + b[0], fy + b[1], b[2] - b[0], b[3] - b[1])
 
@@ -207,10 +212,9 @@ func can_stand(e: Dictionary, x: float, y: float) -> bool:
 		return x >= -8 and y >= -8 and x < float(sim.area["w"]) and y < float(sim.area["h"])
 	var s = foot_size(e)
 	var a = sim.area
-	for p in [Vector2(x + 1, y + 1), Vector2(x + s.x - 1, y + 1), Vector2(x + 1, y + s.y - 1), Vector2(x + s.x - 1, y + s.y - 1)]:
-		if not Assets.walkable(a, p.x, p.y):
-			return false
-	return true
+	# the feet box's 4 corners (no list made for them: this runs for every foe, several times a tick)
+	var x0 = x + 1; var y0 = y + 1; var x1 = x + s.x - 1; var y1 = y + s.y - 1
+	return Assets.walkable(a, x0, y0) and Assets.walkable(a, x1, y0) and Assets.walkable(a, x0, y1) and Assets.walkable(a, x1, y1)
 
 ## move with the game's sliding: both ways, else across, else down/up; false when it could not move at all
 func slide(e: Dictionary, v: Vector2) -> bool:

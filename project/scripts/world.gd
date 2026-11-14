@@ -1092,8 +1092,9 @@ func _physics_process(_dt: float) -> void:
 	if _autofly and not locals.is_empty():
 		var af: FighterSim = locals[0].fighter
 		af.flying = OS.get_environment("LOG2_AUTOFLY_GROUND") == ""
-		if Engine.get_physics_frames() == 2 and OS.get_environment("LOG2_AUTOFLY_Y") != "":
-			af.x = 300.0; af.y = float(OS.get_environment("LOG2_AUTOFLY_Y"))
+		if not has_meta("af_set") and OS.get_environment("LOG2_AUTOFLY_Y") != "":
+			set_meta("af_set", true)
+			af.x = float(OS.get_environment("LOG2_AUTOFLY_X")) if OS.get_environment("LOG2_AUTOFLY_X") != "" else 300.0; af.y = float(OS.get_environment("LOG2_AUTOFLY_Y"))
 		af.x += float(OS.get_environment("LOG2_AUTOFLY_DX")) if OS.get_environment("LOG2_AUTOFLY_DX") != "" else 6.0
 		if af.x > float(locals[0].area.get("w", 22400)) - 200:
 			af.x = 400.0; af.y += 900.0
@@ -1691,11 +1692,14 @@ func _update_people(av: AreaView) -> void:
 		av.ents.add_child(v2)
 		av.npc_views.append(v2)
 	var rects = _screen_rects(av)
+	var turn = Engine.get_physics_frames() & 3
 	for i in av.npc_views.size():
 		var v: ActorView = av.npc_views[i]
 		if i >= people.size():
 			v.visible = false
 			continue
+		if not v.visible and (i & 3) != turn:
+			continue      # (off the screen: looked at again every 4th tick - the screen's 96 px margin is far more than 4 ticks' flying)
 		var pd: Dictionary = people[i]
 		var want = Vector2(roundf(float(pd["x"])), roundf(float(pd["y"])))
 		v.visible = not pd.get("hidden", false) and (_seen(rects, want) or pd.has("cut_dir") or pd.has("cut_pose") or pd.get("cut_walk", false) or pd.get("cut_fly", false))
@@ -1883,6 +1887,20 @@ func _update_view(av: AreaView) -> void:
 			v.position = target
 		v.position = target if Game.is_host() else v.position.lerp(target, 0.5)
 		var flags = int(e[9])
+		v.visible = _seen(erects, target)
+		if not v.visible:
+			# off the screen: only what must not be missed (the beaten sound, the fade-in count) - the picture is
+			# worked out again the tick it comes into view
+			if flags & 4 and not av.spawn_seen.has(-id - 1):
+				av.spawn_seen[-id - 1] = 1
+				Sfx.play("die", 0.7)
+			elif not flags & 4:
+				av.spawn_seen.erase(-id - 1)
+			if flags & 32:
+				av.spawn_seen[id] = int(av.spawn_seen.get(id, 0)) + 1
+			else:
+				av.spawn_seen.erase(id)
+			continue
 		v.show_frame(int(e[3]), int(e[4]), int(e[5]))
 		_slide_watch(v, e, id)
 		v.tint = Color(1.0, 0.85, 0.35) if flags & 3 else Color(1, 1, 1)
@@ -1903,9 +1921,7 @@ func _update_view(av: AreaView) -> void:
 		v.robot = Rules.is_robot_set(int(e[6]))
 		v.label = str(e[10]) if flags & 2 else ""
 		v.hp_frac = float(e[7]) / maxf(1.0, float(e[8])) if bool(Game.cfg.get("foe_bars", false)) else 1.0      # (ENEMY HEALTH BARS: off, as the game has none)
-		v.visible = _seen(erects, target)
-		if v.visible:
-			v.queue_redraw()
+		v.queue_redraw()
 	for id in av.enemy_views.keys():
 		if not seen.has(id):
 			av.enemy_views[id].queue_free()
