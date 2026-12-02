@@ -1341,6 +1341,7 @@ func _step_local(L: Local) -> void:
 	f.can_fly = not Game.cfg.has("story") or bool(Content.story.get("fly", false))      # flying is a FREE PLAY thing (stories keep their walls - unless the story says "fly")
 	if clash_rt.step(L, raw):
 		return      # in a beam clash: held in the pose, tapping (clash.gd)
+	f.bound = _fly_bound(L)
 	f.step(inp, elist)
 	db_rt.step(L)
 	if L == locals[0]:
@@ -1458,6 +1459,77 @@ func _step_local(L: Local) -> void:
 			L.exits_armed = true
 
 ## the people: stand next to one and press A to hear what they say (A goes on to their next line)
+## where this player is held, flying or walking (fighter_sim._keep_in_bound): on a land with rooms packed under its
+## planet (EARTH: info "planet_h"), the planet's surface - never down into the black - or, below it, the room you
+## are in (its original map's box) - never out into the black or across to another room. Doors, warps and the
+## SELECT map put you somewhere new: the next tick holds you where you now are. Worked out again only when you are
+## somewhere new (the rooms are a long list)
+func _fly_bound(L: Local) -> Rect2:
+	var f: FighterSim = L.fighter
+	var p = Vector2(f.x, f.y)
+	if f.bound.size.x > 0.0 and is_same(L.get_meta("bound_of", null), L.area) and f.bound.grow(24.0).has_point(p):
+		return f.bound
+	L.set_meta("bound_of", L.area)
+	return _room_box(L.area, p)
+
+## the box a point is held in (_fly_bound): the planet's surface, or the room - its original map's box, or for a room
+## made in DEV TOOLS (no box of its own) the box round the ground you can walk to from there - each with 24 px to
+## spare round it (a door at a room's very edge is reached by walking off it)
+const ROOM_SPARE = 24.0
+func _room_box(a: Dictionary, p: Vector2) -> Rect2:
+	var land: Dictionary = a.get("land", {})
+	if land.is_empty():
+		return Rect2()
+	var ph = float(land.get("info", {}).get("planet_h", 0)) * 8.0
+	if ph <= 0.0 or ph >= float(a.get("h", 0)):
+		return Rect2()
+	if p.y < ph:
+		return Rect2(0.0, 0.0, float(a["w"]), ph)
+	var best = Rect2()
+	for pt in land.get("parts", []):
+		var r: Rect2 = pt[0]
+		if r.end.y > ph and r.has_point(p) and (best.size.x <= 0.0 or r.get_area() < best.get_area()):
+			best = r      # (the smallest room you stand in, should two boxes overlap)
+	if best.size.x <= 0.0:
+		best = _walk_box(a, p)
+		if best.size.x <= 0.0:
+			return Rect2()      # (nowhere to be found: not held)
+	best = best.grow(ROOM_SPARE)
+	return Rect2(best.position.x, maxf(best.position.y, ph), best.size.x, best.end.y - maxf(best.position.y, ph))
+
+## the box round the ground that can be walked to from a point (a room without a box of its own); empty if it runs
+## on too far (not a room)
+func _walk_box(a: Dictionary, p: Vector2) -> Rect2:
+	var tw = int(a["tw"]); var th = int(a["th"])
+	var walk: PackedByteArray = a["walk"]
+	var cx = clampi(int(p.x / 8.0), 0, tw - 1); var cy = clampi(int(p.y / 8.0), 0, th - 1)
+	var start = -1
+	for r in range(0, 4):      # (the point may be a step off the ground: the nearest walkable cell)
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var x = cx + dx; var y = cy + dy
+				if start < 0 and x >= 0 and y >= 0 and x < tw and y < th and (walk[y * tw + x] & 7) != 0:
+					start = y * tw + x
+	if start < 0:
+		return Rect2()
+	var seen = {start: true}
+	var todo = [start]
+	var x0 = tw; var y0 = th; var x1 = 0; var y1 = 0
+	while not todo.is_empty():
+		var i: int = todo.pop_back()
+		var x = i % tw; var y = i / tw
+		x0 = mini(x0, x); x1 = maxi(x1, x); y0 = mini(y0, y); y1 = maxi(y1, y)
+		if seen.size() > 60000:
+			return Rect2()
+		for n in [i - 1, i + 1, i - tw, i + tw]:
+			if n < 0 or n >= walk.size() or seen.has(n) or (walk[n] & 7) == 0:
+				continue
+			if (n == i - 1 and x == 0) or (n == i + 1 and x == tw - 1):
+				continue
+			seen[n] = true
+			todo.append(n)
+	return Rect2(x0 * 8, y0 * 8, (x1 - x0 + 1) * 8, (y1 - y0 + 1) * 8)
+
 func _talk_step(L: Local, raw: Dictionary, inp: Dictionary, elist: Array) -> Dictionary:
 	var f: FighterSim = L.fighter
 	var people: Array = L.area.get("people", [])
@@ -3528,6 +3600,19 @@ func _bar(c: Control, x: float, y: float, w: float, v: float, mx: float, col: Co
 ## the GBA's own bars: a dark metal frame, health in red and ki in green (three slanted rows each, in chevron
 ## segments of two shades), and a thin bar for the experience to the next level
 const HUD_LEN = 62
+## where a story boss's bar may go across the top (screen px): from the HUD box's right edge to the minimap's left
+## (two players: the right one's HUD box) - x is the left end, y the right end
+func boss_gap(vs: Vector2) -> Vector2:
+	var hs = _hud_scale(vs)
+	var hw = (HUD_LEN + 38) * 1.5
+	var l = (6.0 + hw + 8.0) * hs if hud_on else 8.0
+	var r = 100.0 if minimap_on else 8.0
+	if locals.size() > 1 and hud_on:
+		r = maxf(r, hw + 14.0)
+	r *= hs if (minimap_on or hud_on) else 1.0
+	if vs.x - r - l < 120.0:      # (a narrow screen: centred and as wide as it can be)
+		return Vector2(8.0, vs.x - 8.0)
+	return Vector2(l, vs.x - r)
 const HP_COLS = [[Color8(248, 72, 72), Color8(168, 8, 16)], [Color8(248, 112, 112), Color8(208, 16, 40)]]
 const KI_COLS = [[Color8(48, 248, 72), Color8(0, 120, 8)], [Color8(112, 248, 144), Color8(0, 168, 24)]]
 func _gba_bars(c: Control, x0: float, y0: float, hp: float, ki: float, xp: float, sk: Dictionary = {}, ready: bool = true, set_id: int = -1) -> void:

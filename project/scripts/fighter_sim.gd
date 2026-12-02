@@ -534,6 +534,7 @@ func _fly_step(mx: int, my: int) -> void:
 		if not area.is_empty():
 			x = clampf(x, 8.0, float(area["w"]) - 8.0)
 			y = clampf(y, 16.0, float(area["h"]) - 4.0)
+		_keep_in_bound()
 	state = "fly"
 	if _frame_count(A_FLY) > 0:
 		set_anim(A_FLY)
@@ -612,11 +613,22 @@ func move_by(dx: float, dy: float) -> void:
 		_round_corner(Vector2(0, dy))
 	elif dy == 0.0 and dx != 0.0 and x0 == x:
 		_round_corner(Vector2(dx, 0))
+	_keep_in_bound()
 	if not area.is_empty():
 		var u = _under(x, y)
 		lay = 3 if u & 3 == 3 else (lay & u if (lay & u) != 0 else lay)
 		if high and not (u & 4):
 			high = false      # (walked off the platform's edge: back on the ground)
+
+## where a player is held (set each tick by the world - world._fly_bound): EARTH's surface (never down into the black
+## where its rooms are packed) or the room you are in (never out of it, flying or walking). Doors, warps and the
+## SELECT map move you on purpose and are not held. Empty: nowhere held (foes, computer fighters, other maps)
+var bound = Rect2()
+func _keep_in_bound() -> void:
+	if bound.size.x <= 0.0:
+		return
+	x = clampf(x, bound.position.x, maxf(bound.position.x, bound.end.x - FOOT_W))
+	y = clampf(y, minf(bound.position.y + 8.0, bound.end.y - 8.0), bound.end.y - 8.0)
 
 ## walking straight into the corner of a wall: slid round it - if a few pixels to one side the way is open (and the
 ## ground between is too), stepped that way (as fast as walking) instead of being caught on the corner

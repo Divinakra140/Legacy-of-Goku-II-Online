@@ -12,13 +12,14 @@
       "THANKS FOR PLAYING!"
     ],
     "credits_music": "victory",
+    "gba_box": true,
     "hero": "GOKU",
     "id": "story",
     "intro_event": "ks_intro",
     "start_map": "land/0/0",
     "subtitle": "A SHORT STORY MADE WITH THE DEV TOOLS",
     "title": "THE MISSING KEY CAPSULE",
-    "x": 8088,
-    "y": 9568
+    "x": 7848,
+    "y": 7056
   }
 }

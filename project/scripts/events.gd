@@ -894,6 +894,7 @@ func _start_fight(L, st: Dictionary) -> bool:
 		e = sim.make_enemy(sim.enemies.size(), t, Assets.set_for_type(t), sim._open_near(p), maxi(1, int(st.get("level", f.level))), false, true)
 		e["respawn_ms"] = 1 << 40
 		e["minion"] = true
+	e["story_boss"] = true      # (a story's boss, made or taken: beaten, it does not free the planet - no "EARTH IS FREE!")
 	if str(st.get("name", "")) != "":
 		e["name"] = str(st["name"])
 	if float(st.get("hp", 0)) > 0:
@@ -1017,8 +1018,11 @@ func draw_boss(c: Control, L, vs: Vector2) -> void:
 	if e.is_empty() or not e["alive"]:
 		return
 	var font = ThemeDB.fallback_font
-	var w = minf(vs.x * 0.6, 420.0)
-	var x = (vs.x - w) / 2.0
+	# in the gap between the HUD box (left) and the minimap (right), never under them
+	var gap: Vector2 = world.boss_gap(vs)
+	var w = minf(gap.y - gap.x, 420.0)
+	var x = gap.x + (gap.y - gap.x - w) / 2.0
+	var mid = x + w / 2.0
 	var y = 34.0
 	var frac = clampf(float(e["hp"]) / maxf(1.0, float(e["maxhp"])), 0.0, 1.0)
 	if e.get("fighter", false):      # (a hero foe fights for it: its health is the fighter's)
@@ -1026,12 +1030,33 @@ func draw_boss(c: Control, L, vs: Vector2) -> void:
 		if not rv.is_empty():
 			frac = clampf(float(rv["f"].hp) / maxf(1.0, float(rv["f"].maxhp)), 0.0, 1.0)
 	var nm = str(e.get("name", "")) if str(e.get("name", "")) != "" else "BOSS"
-	c.draw_string(font, Vector2(x, y - 4), nm, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(1, 0.9, 0.85))
-	c.draw_rect(Rect2(x - 2, y - 2, w + 4, 14), Color(0, 0, 0, 0.8))
-	c.draw_rect(Rect2(x, y, w, 10), Color(0.25, 0.04, 0.04))
-	c.draw_rect(Rect2(x, y, w * frac, 10), Color(0.9, 0.12, 0.1))
-	c.draw_rect(Rect2(x, y, w * frac, 3), Color(1, 0.5, 0.45, 0.8))
-	c.draw_rect(Rect2(x - 2, y - 2, w + 4, 14), Color(1, 0.85, 0.5, 0.9), false, 1.0)
+	# drawn in whole game pixels (p: one of them in the HUD's units), like the rest of the screen
+	var p = world._pf_unit(1.0) if world._pf_ok() else 2.0
+	var W = maxi(16, int(w / p))
+	var bx = floorf(mid - W * p / 2.0)
+	var by = floorf(y)
+	# the name in the game's own small letters (the timer's), white
+	if world._pf_ok():
+		var u = world._pf_unit(1.0)
+		var tw = world._pf_width(nm, u)
+		world._pf_draw(c, Vector2(floorf(mid - tw / 2.0), by - world._pf_h * u - 2.0 * p), nm, Color(1, 1, 1), u, true)
+	else:
+		c.draw_string(font, Vector2(x, y - 4), nm, HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(1, 0.9, 0.85))
+	# the bar the way the game draws a boss's: chunky stepped ends, a grey rim, black inside, the red filling it
+	_steps(c, bx, by, p, W, [2, 1, 0, 0, 0, 0, 1, 2], Color(0.55, 0.55, 0.58))
+	_steps(c, bx + p, by + p, p, W - 2, [1, 0, 0, 0, 0, 1], Color(0.04, 0.04, 0.05))
+	var F = int(round((W - 2) * frac))
+	if F > 0:
+		_steps(c, bx + p, by + p, p, maxi(F, 3), [1, 0, 0, 0, 0, 1], Color(0.8, 0.2, 0.15))
+		if F > 4:
+			c.draw_rect(Rect2(bx + 2.0 * p, by + 2.0 * p, (F - 2) * p, p), Color(0.95, 0.45, 0.36))
+
+## a bar of whole pixels: row i of it starts cut[i] pixels in from each end (the stepped, rounded ends)
+static func _steps(c: Control, x: float, y: float, p: float, W: int, cut: Array, col: Color) -> void:
+	for i in cut.size():
+		var k = int(cut[i])
+		if W - 2 * k > 0:
+			c.draw_rect(Rect2(x + k * p, y + i * p, (W - 2 * k) * p, p), col)
 
 ## the nearest living foe of a kind ("kind") within "take" px of x, y on the player's map ({} if none)
 func _take(L, st: Dictionary) -> Dictionary:

@@ -9,8 +9,8 @@
           "do": "show_person",
           "name": "PROFESSOR",
           "set": 111,
-          "x": 8168,
-          "y": 9568
+          "x": 7928,
+          "y": 7056
         },
         {
           "do": "camera",
@@ -31,8 +31,8 @@
           "do": "move",
           "speed": 1.2,
           "who": "PROFESSOR",
-          "x": 8114,
-          "y": 9568
+          "x": 7874,
+          "y": 7056
         },
         {
           "do": "camera_back"
@@ -65,15 +65,15 @@
           "do": "show_person",
           "name": "KRILLIN",
           "set": 76,
-          "x": 7998,
-          "y": 9576
+          "x": 7758,
+          "y": 7064
         },
         {
           "do": "move",
           "speed": 1.6,
           "who": "KRILLIN",
-          "x": 8064,
-          "y": 9572
+          "x": 7824,
+          "y": 7060
         },
         {
           "dir": "left",
@@ -172,7 +172,7 @@
         {
           "do": "say",
           "face": 76,
-          "text": "That's all three! The thief is hiding in the park. Let's hurry before the beasts scatter!",
+          "text": "That's all three! The thief is hiding in the park - the big field just west of town. Let's hurry before the beasts scatter!",
           "who": "KRILLIN"
         },
         {
@@ -188,7 +188,7 @@
         },
         {
           "do": "toast",
-          "text": "GO TO THE PARK"
+          "text": "GO TO THE PARK - THE FIELD WEST OF TOWN"
         },
         {
           "do": "save"
@@ -241,7 +241,7 @@
         {
           "do": "say",
           "face": 76,
-          "text": "That's all three! The thief is hiding in the park. Let's hurry before the beasts scatter!",
+          "text": "That's all three! The thief is hiding in the park - the big field just west of town. Let's hurry before the beasts scatter!",
           "who": "KRILLIN"
         },
         {
@@ -257,7 +257,7 @@
         },
         {
           "do": "toast",
-          "text": "GO TO THE PARK"
+          "text": "GO TO THE PARK - THE FIELD WEST OF TOWN"
         },
         {
           "do": "save"
@@ -310,7 +310,7 @@
         {
           "do": "say",
           "face": 76,
-          "text": "That's all three! The thief is hiding in the park. Let's hurry before the beasts scatter!",
+          "text": "That's all three! The thief is hiding in the park - the big field just west of town. Let's hurry before the beasts scatter!",
           "who": "KRILLIN"
         },
         {
@@ -326,7 +326,7 @@
         },
         {
           "do": "toast",
-          "text": "GO TO THE PARK"
+          "text": "GO TO THE PARK - THE FIELD WEST OF TOWN"
         },
         {
           "do": "save"
@@ -378,8 +378,8 @@
           "name": "BEAST LEADER",
           "phases": "0.5:howl",
           "win": "won",
-          "x": 7912,
-          "y": 9954
+          "x": 6664,
+          "y": 6918
         },
         {
           "do": "label",
@@ -399,8 +399,8 @@
           "name": "BEAST LEADER",
           "phases": "0.5:howl",
           "win": "won",
-          "x": 7912,
-          "y": 9954
+          "x": 6664,
+          "y": 6918
         },
         {
           "do": "label",
@@ -431,7 +431,7 @@
         {
           "do": "say",
           "face": 76,
-          "text": "It dropped the KEY CAPSULE! Let's take it back to the lab.",
+          "text": "It dropped the KEY CAPSULE! Let's take it back to the professor's lab - it's in the BIG MOUTH restaurant, just north of where we met him.",
           "who": "KRILLIN"
         },
         {
@@ -446,7 +446,7 @@
         },
         {
           "do": "toast",
-          "text": "BRING THE KEY CAPSULE TO THE LAB"
+          "text": "BRING THE KEY CAPSULE TO THE LAB IN THE BIG MOUTH RESTAURANT"
         },
         {
           "do": "save"
@@ -504,12 +504,43 @@
       "name": "STORY: THE VAULT",
       "steps": [
         {
-          "dir": "left",
+          "do": "move",
+          "speed": 1.0,
+          "who": "PLAYER",
+          "x": 10360,
+          "y": 21328
+        },
+        {
+          "dir": "up",
           "do": "show_person",
           "name": "PROFESSOR",
           "set": 111,
-          "x": 10590,
-          "y": 21336
+          "x": 10360,
+          "y": 21364
+        },
+        {
+          "do": "move",
+          "speed": 1.2,
+          "who": "PROFESSOR",
+          "x": 10384,
+          "y": 21360
+        },
+        {
+          "do": "move",
+          "speed": 1.2,
+          "who": "PROFESSOR",
+          "x": 10384,
+          "y": 21328
+        },
+        {
+          "dir": "left",
+          "do": "face",
+          "who": "PROFESSOR"
+        },
+        {
+          "dir": "right",
+          "do": "face",
+          "who": "PLAYER"
         },
         {
           "do": "emote",
